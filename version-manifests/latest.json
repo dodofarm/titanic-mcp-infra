@@ -7,10 +7,10 @@
           "images": {
             "titanic-mcp": {
               "latest": {
-                "commitSha": "16c28615d6409951ec7c2176ba935da242154c68",
-                "imageTag": "titanic-mcp.titanic-mcp.titanic-mcp.0.1.0",
+                "commitSha": "3a521871229801cd91d2820ca42705052ff0dcca",
+                "imageTag": "titanic-mcp.titanic-mcp.titanic-mcp.0.1.1",
                 "repository": "021869131512.dkr.ecr.eu-central-1.amazonaws.com/artifacts",
-                "version": "0.1.0"
+                "version": "0.1.1"
               }
             }
           }
