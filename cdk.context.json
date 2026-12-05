@@ -1,1 +1,5 @@
-{}
+{
+  "key-provider:account=021869131512:aliasName=alias/cicd-shared:region=eu-central-1": {
+    "keyId": "f30413c8-d738-43b8-9257-d74b79063f74"
+  }
+}
