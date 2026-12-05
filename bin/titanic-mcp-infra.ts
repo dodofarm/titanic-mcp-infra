@@ -9,7 +9,9 @@ import {
   awsRegion,
   githubConnectionArn,
   githubOwner,
+  githubOwnerId,
   githubRepo,
+  githubRepoId,
   applicationRepos,
 } from '../lib/config/constants.ts';
 
@@ -43,7 +45,9 @@ const sharedKmsKeyStack = new SharedKmsKeyStack(app, 'SharedKmsKey', {
  */
 const infrastructurePipeline = new InfrastructurePipelineStack(app, 'InfrastructurePipeline', {
   githubOwner,
+  githubOwnerId,
   githubRepo,
+  githubRepoId,
   connectionArn: githubConnectionArn,
   accountId: account,
   awsRegion,

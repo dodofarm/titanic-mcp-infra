@@ -23,7 +23,9 @@ describe('createApplicationRepoGitHubActions', () => {
     const stack = createApplicationRepoGitHubActions(app, {
       appRepo: {
         org: 'example-org',
+        orgId: 11,
         repo: 'example-app',
+        repoId: 33,
         environment: 'prod',
       },
       githubOidcProvider: oidcStack.provider,
@@ -51,7 +53,7 @@ describe('createApplicationRepoGitHubActions', () => {
               StringEquals: {
                 'token.actions.githubusercontent.com:aud': 'sts.amazonaws.com',
                 'token.actions.githubusercontent.com:sub':
-                  'repo:example-org/example-app:environment:prod',
+                  'repo:example-org@11/example-app@33:environment:prod',
               },
             },
             Effect: 'Allow',
@@ -103,7 +105,9 @@ describe('createApplicationRepoGitHubActions', () => {
     const stack = createApplicationRepoGitHubActions(testApp, {
       appRepo: {
         org: 'example-org',
+        orgId: 11,
         repo: 'my-app',
+        repoId: 55,
         environment: 'prod',
       },
       githubOidcProvider: new GitHubOIDCProviderStack(testApp, 'OIDC2', { env }).provider,

@@ -3,7 +3,7 @@ name: Deploy
 on:
   push:
     branches:
-      - main
+      - master
     paths:
       - 'lib/**'
       - 'bin/**'
@@ -40,7 +40,7 @@ env:
 
 jobs:
   # Synth CDK templates and compare checksums to detect real changes.
-  # Only runs in auto mode (push to main). Skipped for explicit pipeline selection.
+  # Only runs in auto mode (push to master). Skipped for explicit pipeline selection.
   synth-detect:
     if: inputs.pipeline == '' || inputs.pipeline == 'auto'
     runs-on: ubuntu-latest

@@ -17,8 +17,12 @@ import {
 export interface CicdStageProps extends cdk.StageProps {
   /** Owner of the repository whose Actions control deployments. */
   readonly githubOwner: string;
+  /** Numeric GitHub ID of the owner. */
+  readonly githubOwnerId: number;
   /** Repository whose Actions control deployments. */
   readonly githubRepo: string;
+  /** Numeric GitHub ID of the repository. */
+  readonly githubRepoId: number;
   /**
    * The AWS account ID
    */
@@ -61,7 +65,9 @@ export class CicdStage extends cdk.Stage {
     // Role for this repo's checks and change detection to run CDK synth and diff
     new GitHubActionsStack(this, 'TitanicMcpInfraDevGitHubActions', {
       githubOrg: props.githubOwner,
+      githubOrgId: props.githubOwnerId,
       githubRepo: props.githubRepo,
+      githubRepoId: props.githubRepoId,
       githubEnvironment: 'dev',
       lookupAccountIds: [[accountId, 'Cicd']],
       githubOidcProvider: githubOidcProviderStack.provider,
@@ -71,7 +77,9 @@ export class CicdStage extends cdk.Stage {
     // Role for this repo's deploy workflow to trigger the pipelines
     new GitHubActionsStack(this, 'TitanicMcpInfraProdGitHubActions', {
       githubOrg: props.githubOwner,
+      githubOrgId: props.githubOwnerId,
       githubRepo: props.githubRepo,
+      githubRepoId: props.githubRepoId,
       githubEnvironment: 'prod',
       githubOidcProvider: githubOidcProviderStack.provider,
       additionalPolicies: [

@@ -62,7 +62,9 @@ export function createApplicationRepoGitHubActions(
 
   return new GitHubActionsStack(scope, `${stackId}GitHubActions`, {
     githubOrg: appRepo.org,
+    githubOrgId: appRepo.orgId,
     githubRepo: appRepo.repo,
+    githubRepoId: appRepo.repoId,
     githubEnvironment: appRepo.environment,
     githubOidcProvider,
     additionalPolicies: [

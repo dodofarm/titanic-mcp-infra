@@ -10,6 +10,9 @@ export const githubConnectionArn =
 // GitHub owner and repository of this infrastructure repo
 export const githubOwner = 'dodofarm';
 export const githubRepo = 'titanic-mcp-infra';
+// Numeric IDs in the GitHub OIDC token subject
+export const githubOwnerId = 120017300;
+export const githubRepoId = 1484774084;
 
 // CodePipeline names. The GitHub Actions variables INFRA_CDK_PIPELINE_NAME and
 // PROD_CDK_PIPELINE_NAME must match them.
@@ -61,8 +64,12 @@ export const mcpClientNames: string[] = [smokeTestClientName, 'example-team'];
 export interface ApplicationRepo {
   /** GitHub organization or user name */
   readonly org: string;
+  /** Numeric GitHub ID of the organization or user */
+  readonly orgId: number;
   /** GitHub repository name, also used as the ECR image tag prefix */
   readonly repo: string;
+  /** Numeric GitHub ID of the repository */
+  readonly repoId: number;
   /** GitHub environment name that the deploy workflow runs in */
   readonly environment: string;
 }
@@ -72,5 +79,11 @@ export interface ApplicationRepo {
  * The CI/CD stage creates a scoped IAM role for each.
  */
 export const applicationRepos: ApplicationRepo[] = [
-  { org: 'dodofarm', repo: 'titanic-mcp', environment: 'prod' },
+  {
+    org: 'dodofarm',
+    orgId: githubOwnerId,
+    repo: 'titanic-mcp',
+    repoId: 1484773799,
+    environment: 'prod',
+  },
 ];

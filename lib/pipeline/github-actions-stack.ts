@@ -11,10 +11,22 @@ export interface GitHubActionsStackProps extends cdk.StackProps {
   readonly githubOrg: string;
 
   /**
+   * Numeric GitHub ID of the organization or user
+   * @example 120017300
+   */
+  readonly githubOrgId: number;
+
+  /**
    * GitHub repository name
    * @example 'titanic-mcp-infra'
    */
   readonly githubRepo: string;
+
+  /**
+   * Numeric GitHub ID of the repository
+   * @example 1484774084
+   */
+  readonly githubRepoId: number;
 
   /**
    * GitHub environment name.
@@ -69,7 +81,7 @@ export class GitHubActionsStack extends cdk.Stack {
       throw new Error('Provide lookupAccountIds or additionalPolicies');
     }
     // Build the subject identifier for GitHub OIDC
-    const subjectIdentifier = `repo:${props.githubOrg}/${props.githubRepo}:environment:${props.githubEnvironment}`;
+    const subjectIdentifier = `repo:${props.githubOrg}@${props.githubOrgId}/${props.githubRepo}@${props.githubRepoId}:environment:${props.githubEnvironment}`;
 
     // If no environment is specified, use StringLike for sub condition to match whole repo
     const conditions = {

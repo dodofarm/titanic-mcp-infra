@@ -17,7 +17,9 @@ describe('GitHubActionsStack', () => {
 
     const stack = new GitHubActionsStack(app, 'TestGitHubActions', {
       githubOrg: 'example-org',
+      githubOrgId: 11,
       githubRepo: 'example-infra',
+      githubRepoId: 22,
       githubEnvironment: 'prod',
       githubOidcProvider: oidcProvider,
       lookupAccountIds: [['333333333333', 'Cicd']],
@@ -41,7 +43,7 @@ describe('GitHubActionsStack', () => {
               StringEquals: {
                 'token.actions.githubusercontent.com:aud': 'sts.amazonaws.com',
                 'token.actions.githubusercontent.com:sub':
-                  'repo:example-org/example-infra:environment:prod',
+                  'repo:example-org@11/example-infra@22:environment:prod',
               },
             },
             Effect: 'Allow',
@@ -87,7 +89,9 @@ describe('GitHubActionsStack', () => {
       () =>
         new GitHubActionsStack(app, 'Invalid', {
           githubOrg: 'example-org',
+          githubOrgId: 11,
           githubRepo: 'example-infra',
+          githubRepoId: 22,
           githubEnvironment: 'prod',
           githubOidcProvider: oidcProvider,
         })
@@ -104,7 +108,9 @@ describe('GitHubActionsStack', () => {
 
       const stack = new GitHubActionsStack(policyApp, 'TestGitHubActionsPolicy', {
         githubOrg: 'other-org',
+        githubOrgId: 33,
         githubRepo: 'other-repo',
+        githubRepoId: 44,
         githubEnvironment: 'prod',
         githubOidcProvider: policyOidcProvider,
         additionalPolicies: [

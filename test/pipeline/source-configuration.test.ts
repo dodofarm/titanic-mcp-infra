@@ -19,7 +19,9 @@ test('pipelines trigger only on request and trust only their source repository',
   });
   const props = {
     githubOwner: 'example-org',
+    githubOwnerId: 11,
     githubRepo: 'example-infra',
+    githubRepoId: 22,
     connectionArn: settings.githubConnectionArn,
     accountId: settings.account,
     awsRegion: settings.awsRegion,
@@ -38,7 +40,7 @@ test('pipelines trigger only on request and trust only their source repository',
     expect(pipeline.Stages[0].Actions[0]).toMatchObject({
       Configuration: {
         FullRepositoryId: 'example-org/example-infra',
-        BranchName: 'main',
+        BranchName: 'master',
         DetectChanges: false,
       },
     });
@@ -64,7 +66,7 @@ test('pipelines trigger only on request and trust only their source repository',
     const role = Object.values(template.findResources('AWS::IAM::Role'))[0]!.Properties;
     expect(role.MaxSessionDuration ?? 3600).toBe(3600);
     expect(role.AssumeRolePolicyDocument.Statement[0].Condition.StringEquals).toMatchObject({
-      'token.actions.githubusercontent.com:sub': `repo:example-org/example-infra:environment:${environment}`,
+      'token.actions.githubusercontent.com:sub': `repo:example-org@11/example-infra@22:environment:${environment}`,
     });
     const policy = Object.values(template.findResources('AWS::IAM::Policy'))[0]!.Properties;
     const pipelinePermissions = policy.PolicyDocument.Statement.filter(

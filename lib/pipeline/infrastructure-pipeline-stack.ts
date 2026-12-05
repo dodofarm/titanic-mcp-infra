@@ -20,8 +20,16 @@ export interface InfrastructurePipelineStackProps extends cdk.StackProps {
    */
   readonly githubRepo: string;
   /**
+   * Numeric GitHub ID of the repository owner, used in the OIDC token subject
+   */
+  readonly githubOwnerId: number;
+  /**
+   * Numeric GitHub ID of the repository, used in the OIDC token subject
+   */
+  readonly githubRepoId: number;
+  /**
    * GitHub branch to deploy from
-   * @default 'main'
+   * @default 'master'
    */
   readonly branch?: string;
   /**
@@ -61,7 +69,7 @@ export class InfrastructurePipelineStack extends cdk.Stack {
   constructor(scope: Construct, id: string, props: InfrastructurePipelineStackProps) {
     super(scope, id, props);
 
-    const branch = props.branch ?? 'main';
+    const branch = props.branch ?? 'master';
 
     // Look up the shared KMS key by alias at synth time (resolves to a concrete ARN)
     const encryptionKey = kms.Key.fromLookup(this, 'SharedEncryptionKey', {
@@ -113,7 +121,9 @@ export class InfrastructurePipelineStack extends cdk.Stack {
 
     const cicdStage = new CicdStage(this, 'Cicd', {
       githubOwner: props.githubOwner,
+      githubOwnerId: props.githubOwnerId,
       githubRepo: props.githubRepo,
+      githubRepoId: props.githubRepoId,
       accountId: props.accountId,
       awsRegion: props.awsRegion,
       applicationRepos: props.applicationRepos,

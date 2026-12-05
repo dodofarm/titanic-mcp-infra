@@ -21,7 +21,7 @@ export interface ProductionPipelineStackProps extends cdk.StackProps {
   readonly githubRepo: string;
   /**
    * GitHub branch to deploy from
-   * @default 'main'
+   * @default 'master'
    */
   readonly branch?: string;
   /**
@@ -57,7 +57,7 @@ export class ProductionPipelineStack extends cdk.Stack {
   constructor(scope: Construct, id: string, props: ProductionPipelineStackProps) {
     super(scope, id, props);
 
-    const branch = props.branch ?? 'main';
+    const branch = props.branch ?? 'master';
 
     // Look up the shared KMS key by alias at synth time (resolves to a concrete ARN)
     const encryptionKey = kms.Key.fromLookup(this, 'SharedEncryptionKey', {
