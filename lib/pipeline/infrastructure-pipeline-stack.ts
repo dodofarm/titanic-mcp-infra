@@ -1,0 +1,151 @@
+import * as cdk from 'aws-cdk-lib/core';
+import * as pipelines from 'aws-cdk-lib/pipelines';
+import * as codepipeline from 'aws-cdk-lib/aws-codepipeline';
+import * as kms from 'aws-cdk-lib/aws-kms';
+import * as s3 from 'aws-cdk-lib/aws-s3';
+import { NagSuppressions } from 'cdk-nag';
+import { Construct } from 'constructs';
+import { CicdStage } from './cicd-stage.ts';
+import { type ApplicationRepo, infrastructurePipelineName } from '../config/constants.ts';
+import { PIPELINE_CODEBUILD_DEFAULTS, pipelineSynthOptions } from './codebuild-defaults.ts';
+import { SKIP_MCP_SERVER_CONTEXT } from './environment-stage.ts';
+
+export interface InfrastructurePipelineStackProps extends cdk.StackProps {
+  /**
+   * GitHub repository owner (organization or user)
+   */
+  readonly githubOwner: string;
+  /**
+   * GitHub repository name
+   */
+  readonly githubRepo: string;
+  /**
+   * GitHub branch to deploy from
+   * @default 'main'
+   */
+  readonly branch?: string;
+  /**
+   * Arn of the GitHub connection in AWS CodeConnections
+   */
+  readonly connectionArn: string;
+  /**
+   * The AWS account ID
+   */
+  readonly accountId: string;
+  /**
+   * AWS region for deployment
+   */
+  readonly awsRegion: string;
+  /**
+   * Application repositories that get scoped artifact-push permissions.
+   * @default []
+   */
+  readonly applicationRepos?: ApplicationRepo[];
+  /**
+   * KMS key alias for the shared deployment encryption key
+   * @example 'alias/cicd-shared'
+   */
+  readonly encryptionKeyAlias: string;
+}
+
+/**
+ * CDK Pipeline for infrastructure deployments.
+ * This pipeline deploys the CicdStage which contains the shared CI/CD resources:
+ * ECR and GitHub OIDC and roles.
+ *
+ * Application workloads are deployed by the ProductionPipelineStack.
+ */
+export class InfrastructurePipelineStack extends cdk.Stack {
+  public readonly pipeline: pipelines.CodePipeline;
+
+  constructor(scope: Construct, id: string, props: InfrastructurePipelineStackProps) {
+    super(scope, id, props);
+
+    const branch = props.branch ?? 'main';
+
+    // Look up the shared KMS key by alias at synth time (resolves to a concrete ARN)
+    const encryptionKey = kms.Key.fromLookup(this, 'SharedEncryptionKey', {
+      aliasName: props.encryptionKeyAlias,
+    });
+
+    // Create artifact bucket encrypted with the shared KMS key
+    const artifactBucket = new s3.Bucket(this, 'ArtifactsBucket', {
+      bucketName: cdk.PhysicalName.GENERATE_IF_NEEDED,
+      encryptionKey,
+      encryption: s3.BucketEncryption.KMS,
+      bucketKeyEnabled: true,
+      versioned: true,
+      enforceSSL: true,
+      blockPublicAccess: s3.BlockPublicAccess.BLOCK_ALL,
+      removalPolicy: cdk.RemovalPolicy.DESTROY,
+      autoDeleteObjects: true,
+    });
+
+    // Create the CodePipeline V2 pipeline with shared KMS key
+    const underlyingPipeline = new codepipeline.Pipeline(this, 'UnderlyingPipelineInfrastructure', {
+      pipelineName: infrastructurePipelineName,
+      pipelineType: codepipeline.PipelineType.V2,
+      artifactBucket,
+      crossAccountKeys: false,
+      restartExecutionOnUpdate: true,
+    });
+
+    // Create the CDK Pipeline with CodeStar connection source
+    this.pipeline = new pipelines.CodePipeline(this, 'InfrastructurePipeline', {
+      codePipeline: underlyingPipeline,
+      synth: new pipelines.CodeBuildStep('Synth', {
+        input: pipelines.CodePipelineSource.connection(
+          `${props.githubOwner}/${props.githubRepo}`,
+          branch,
+          {
+            connectionArn: props.connectionArn,
+            triggerOnPush: false,
+          }
+        ),
+        // This pipeline never deploys the application stage, so it must not depend on an
+        // application image. Otherwise it could not run before the first image exists.
+        ...pipelineSynthOptions(`-c ${SKIP_MCP_SERVER_CONTEXT}=true`),
+      }),
+      codeBuildDefaults: PIPELINE_CODEBUILD_DEFAULTS,
+      dockerEnabledForSynth: false,
+      selfMutation: true,
+    });
+
+    const cicdStage = new CicdStage(this, 'Cicd', {
+      githubOwner: props.githubOwner,
+      githubRepo: props.githubRepo,
+      accountId: props.accountId,
+      awsRegion: props.awsRegion,
+      applicationRepos: props.applicationRepos,
+      encryptionKeyArn: encryptionKey.keyArn,
+      env: { account: props.accountId, region: props.awsRegion },
+    });
+    this.pipeline.addStage(cicdStage);
+
+    // Add CDK Nag suppressions for pipeline resources
+    this.addNagSuppressions();
+  }
+
+  private addNagSuppressions(): void {
+    // Suppress CDK Nag warnings for pipeline-managed resources
+    NagSuppressions.addStackSuppressions(this, [
+      {
+        id: 'AwsSolutions-IAM5',
+        reason:
+          'CDK Pipelines creates IAM policies with wildcards for CodeBuild and CodePipeline operations',
+      },
+      {
+        id: 'AwsSolutions-CB4',
+        reason: 'CDK Pipelines manages CodeBuild encryption settings',
+      },
+      {
+        id: 'AwsSolutions-S1',
+        reason: 'CDK Pipelines creates artifact buckets without server access logging by default',
+      },
+      {
+        id: 'AwsSolutions-KMS5',
+        reason: 'CDK Pipelines creates KMS keys for cross-account deployment',
+      },
+    ]);
+  }
+}

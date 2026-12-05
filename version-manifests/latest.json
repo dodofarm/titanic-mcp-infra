@@ -1,0 +1,5 @@
+{
+  "$schema": "./version-manifest.schema.json",
+  "repositories": {},
+  "schemaVersion": "2.0.0"
+}

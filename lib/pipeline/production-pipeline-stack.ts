@@ -1,0 +1,145 @@
+import * as cdk from 'aws-cdk-lib/core';
+import * as pipelines from 'aws-cdk-lib/pipelines';
+import * as codepipeline from 'aws-cdk-lib/aws-codepipeline';
+import * as kms from 'aws-cdk-lib/aws-kms';
+import * as s3 from 'aws-cdk-lib/aws-s3';
+import { NagSuppressions } from 'cdk-nag';
+import { Construct } from 'constructs';
+import { EnvironmentStage } from './environment-stage.ts';
+import { PIPELINE_CODEBUILD_DEFAULTS, pipelineSynthOptions } from './codebuild-defaults.ts';
+import { smokeTest } from './smoke-test-step.ts';
+import { productionPipelineName } from '../config/constants.ts';
+
+export interface ProductionPipelineStackProps extends cdk.StackProps {
+  /**
+   * GitHub repository owner (organization or user)
+   */
+  readonly githubOwner: string;
+  /**
+   * GitHub repository name
+   */
+  readonly githubRepo: string;
+  /**
+   * GitHub branch to deploy from
+   * @default 'main'
+   */
+  readonly branch?: string;
+  /**
+   * Arn of the GitHub connection in AWS CodeConnections
+   */
+  readonly connectionArn: string;
+  /**
+   * The AWS account ID for Stage and Prod
+   */
+  readonly accountId: string;
+  /**
+   * AWS region for deployment
+   */
+  readonly awsRegion: string;
+  /**
+   * KMS key alias for the shared deployment encryption key
+   * @example 'alias/cicd-shared'
+   */
+  readonly encryptionKeyAlias: string;
+}
+
+/**
+ * CDK Pipeline for application deployments.
+ * Deploys the application workloads that consume the committed version manifest
+ * (version-manifests/latest.json): Stage, a smoke test, manual approval, then Prod.
+ *
+ * Triggered by application repos after they commit a manifest update, or by code changes.
+ * Infrastructure changes (KMS, ECR, OIDC, etc.) are handled by InfrastructurePipelineStack.
+ */
+export class ProductionPipelineStack extends cdk.Stack {
+  public readonly pipeline: pipelines.CodePipeline;
+
+  constructor(scope: Construct, id: string, props: ProductionPipelineStackProps) {
+    super(scope, id, props);
+
+    const branch = props.branch ?? 'main';
+
+    // Look up the shared KMS key by alias at synth time (resolves to a concrete ARN)
+    const encryptionKey = kms.Key.fromLookup(this, 'SharedEncryptionKey', {
+      aliasName: props.encryptionKeyAlias,
+    });
+
+    // Create artifact bucket encrypted with the shared KMS key
+    const artifactBucket = new s3.Bucket(this, 'ArtifactsBucket', {
+      bucketName: cdk.PhysicalName.GENERATE_IF_NEEDED,
+      encryptionKey,
+      encryption: s3.BucketEncryption.KMS,
+      bucketKeyEnabled: true,
+      versioned: true,
+      enforceSSL: true,
+      blockPublicAccess: s3.BlockPublicAccess.BLOCK_ALL,
+      removalPolicy: cdk.RemovalPolicy.DESTROY,
+      autoDeleteObjects: true,
+    });
+
+    const underlyingPipeline = new codepipeline.Pipeline(this, 'UnderlyingPipelineProduction', {
+      pipelineName: productionPipelineName,
+      pipelineType: codepipeline.PipelineType.V2,
+      artifactBucket,
+      crossAccountKeys: false,
+      restartExecutionOnUpdate: true,
+    });
+
+    this.pipeline = new pipelines.CodePipeline(this, 'ProductionPipeline', {
+      codePipeline: underlyingPipeline,
+      synth: new pipelines.CodeBuildStep('Synth', {
+        input: pipelines.CodePipelineSource.connection(
+          `${props.githubOwner}/${props.githubRepo}`,
+          branch,
+          {
+            connectionArn: props.connectionArn,
+            triggerOnPush: false,
+          }
+        ),
+        ...pipelineSynthOptions(),
+      }),
+      codeBuildDefaults: PIPELINE_CODEBUILD_DEFAULTS,
+      dockerEnabledForSynth: false,
+      selfMutation: true,
+    });
+
+    const env = { account: props.accountId, region: props.awsRegion };
+
+    const stageStage = new EnvironmentStage(this, 'Stage', { environment: 'stage', env });
+    this.pipeline.addStage(stageStage, { post: smokeTest(stageStage) });
+
+    const prodStage = new EnvironmentStage(this, 'Prod', { environment: 'prod', env });
+    this.pipeline.addStage(prodStage, {
+      pre: [
+        new pipelines.ManualApprovalStep('PromoteToProd', {
+          comment: 'Approve application deployment to Production',
+        }),
+      ],
+      post: smokeTest(prodStage),
+    });
+
+    this.addNagSuppressions();
+  }
+
+  private addNagSuppressions(): void {
+    NagSuppressions.addStackSuppressions(this, [
+      {
+        id: 'AwsSolutions-IAM5',
+        reason:
+          'CDK Pipelines creates IAM policies with wildcards for CodeBuild and CodePipeline operations',
+      },
+      {
+        id: 'AwsSolutions-CB4',
+        reason: 'CDK Pipelines manages CodeBuild encryption settings',
+      },
+      {
+        id: 'AwsSolutions-S1',
+        reason: 'CDK Pipelines creates artifact buckets without server access logging by default',
+      },
+      {
+        id: 'AwsSolutions-KMS5',
+        reason: 'CDK Pipelines creates KMS keys for cross-account deployment',
+      },
+    ]);
+  }
+}

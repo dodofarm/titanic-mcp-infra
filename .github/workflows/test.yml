@@ -1,0 +1,61 @@
+name: Test & CDK diff
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+# Required for OIDC authentication with AWS
+permissions:
+  id-token: write
+  contents: read
+
+env:
+  CICD_ACCOUNT_ID: ${{ vars.CICD_ACCOUNT_ID }}
+  AWS_REGION: ${{ vars.AWS_REGION }}
+  MISE_OVERRIDE_CONFIG_FILENAMES: 'mise.ci.toml'
+
+jobs:
+  pre-commit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: jdx/mise-action@v4
+        with:
+          cache: true
+
+      - name: Install dependencies
+        run: mise run install-ci
+
+      - name: Pre-commit
+        run: mise run pre-commit-ci
+
+  test:
+    runs-on: ubuntu-latest
+    environment: dev
+    steps:
+      - uses: actions/checkout@v7
+      - uses: jdx/mise-action@v4
+        with:
+          cache: true
+
+      - name: Install dependencies
+        run: mise run install-ci
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: arn:aws:iam::${{ env.CICD_ACCOUNT_ID }}:role/${{ github.event.repository.name }}-dev-github-actions-role
+          aws-region: ${{ env.AWS_REGION }}
+          role-session-name: GitHubActions-Test-${{ github.run_id }}
+
+      - name: Build
+        run: mise run build-ci
+
+      - name: Test
+        run: mise run test-ci
+
+      - name: Diff CDK
+        run: mise run diff-ci

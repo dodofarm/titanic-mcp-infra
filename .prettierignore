@@ -1,0 +1,11 @@
+node_modules/
+.pnpm-store/
+pnpm-lock.yaml
+cdk.out/
+*.d.ts
+*.js
+coverage/
+.aws-sam/
+.cdk.staging
+dist/
+build/

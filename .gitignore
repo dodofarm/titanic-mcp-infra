@@ -1,0 +1,12 @@
+*.js
+*.d.ts
+mise.local.toml
+node_modules
+.eslintcache
+
+# CDK asset staging directory
+.cdk.staging
+cdk.out
+
+# Vitest coverage output
+coverage/
